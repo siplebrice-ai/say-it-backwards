@@ -134,6 +134,42 @@ h1{width:min(96%,52svh,505px);order:0}
 .guessform .row{margin-top:6px}
 #feedback{min-height:22px}
 @media(max-width:540px){.tape{padding:9px}.spool{width:41px}.stage{gap:14px}.trace{min-width:0}.trace i{min-width:1px}.guessform{gap:7px}.guessform input{padding:10px 12px}.actions .foot{margin-top:2px}}
+
+main:focus-visible{outline:none}
+main,.stage,.guessform{grid-template-columns:minmax(0,1fr)}
+.stage,.panel,.window,.trace,.guessform,.guessform input,.options>*,.row>button{min-width:0}
+.window{overflow:hidden}
+#letterHint{display:flex;align-items:center;justify-content:center;text-align:center;min-height:34px;width:100%;font-size:15px;line-height:1.28;font-weight:800}
+#letterHint button{padding:3px 8px;font-size:15px;min-height:32px;text-decoration:underline;text-underline-offset:4px}
+#letterHint .letters{font-size:19px;font-weight:900;letter-spacing:2px;word-spacing:.25em}
+.letterRow{display:grid;gap:9px}
+@media(max-width:480px){
+ .options button{padding:10px 5px;font-size:15px}
+ .options.modes button{padding:10px 4px;font-size:14px}
+ .options.modes .ico{width:17px;height:17px}
+ .stage .panel{gap:15px}
+ .window{gap:5px;margin-inline:0}
+ .spool{width:38px}
+ .trace{gap:1px}
+ .trace i{width:3px}
+ .row>button{padding-inline:6px}
+ .guessform .row button{font-size:16px}
+ .row #speed{flex-basis:78px}
+}
+@media(max-width:365px){
+ header{padding-inline:10px}
+ button.small{padding-inline:8px}
+ button.circle{height:40px;width:40px}
+ .trace i{width:2px}
+ .row>button{gap:4px;padding-inline:3px}
+ .options{gap:5px}
+ .actions{width:96%}
+ .actions button{font-size:19px}
+ .tagline{font-size:15px}
+}
+@media(max-width:680px) and (max-height:720px){.intro{gap:10px}.illustration{width:31svh}h1{width:min(94%,49svh)}.actions{gap:11px}.actions button{min-height:47px;padding:10px}.actions button+button{min-height:43px}.actions .foot{font-size:12px}.home{padding:10px 12px 19px}}
+@media(min-width:681px) and (max-height:650px) and (orientation:landscape){.edition{position:static;transform:none;grid-column:1/-1;margin:20px auto 0}.intro{max-width:min(155vh,1190px)}}
+@media(max-width:850px) and (orientation:portrait){.intro{padding-top:2px}}
 </style></head>
 <body>
 <header><div id="left"></div><div class="tools" id="right"></div></header>
@@ -380,7 +416,7 @@ function showSecret(status='',message=''){
  const card=round.card,done=!!round.recording,pending=status==='waiting',active=status==='live';
  const hint=Array.from(card.text.toUpperCase()).reverse().join('');
  stage('secret',`<div class="ticket"><p class="kicker">Speaker only</p><h2 class="secret">${esc(card.text)}</h2></div>
- <div><p class="hint">Try saying this backwards spelling</p><div class="flip">${esc(hint)}</div>
+ <div><p class="hint">Say it like this</p><div class="flip">${esc(hint)}</div>
  ${card.clip&&!active&&!pending?btn('hint','Hear it backwards','plain','headphones'):''}</div>
  ${message?'<p class="notice" role="alert">'+esc(message)+'</p>':''}
  ${pending?'<p>Waiting for microphone access…</p>'+btn('cancel','Cancel','','close'):active?tape()+btn('stop','Stop recording <span id="seconds">8s</span>','start pink','stop'):done?
@@ -505,13 +541,21 @@ function stopRecording(){
  if(!out){showSecret('','That was too short or quiet. Try again a little closer to the mic.'+(round.recording?' Your previous take is still ready.':''));return}
  round.recording=out;round.original=round.flipped=null;showSecret();
 }
+function discloseHint(){
+ const target=$('letterHint');
+ if(!target||view!=='guess'||game.mode!=='tape')return;
+ const words=round.card.text.toUpperCase().split(' ');
+ const masked=words.map(w=>w[0]+w.slice(1).replace(/[A-Z]/g,'•')).join(' ');
+ target.innerHTML='<span class="letters" aria-label="'+esc(words.map(w=>w[0]+', '+w.length+' letters').join('. '))+'">'+esc(masked)+'</span>';
+}
 function startGuess(){
  stopSound();
  const g=game;
  const time=g.time?`<div class="timer"><div class="track"><i id="bar"></i></div><span class="num" id="time">${g.time}s</span></div>`:'';
  const solo=`<form id="guessform" class="guessform"><label for="answer" class="field">Your guess</label><input id="answer" autocomplete="off" spellcheck="false" placeholder="Type the phrase" maxlength="85" required><p role="status" class="hint" id="feedback">Guess as often as you like.</p><div class="row">${btn('pass','Give up')}<button class="mint" type="submit">${I('check')}Check</button></div></form>`;
  stage('guess',`<h2>What’s the phrase?</h2>${tape()}${time}
- <div class="row">${btn('replay','Play again','yellow','play')}${btn('speed','1×','soft','','id="speed" title="Change playback speed" aria-label="Playback speed 1 times"')}</div>
+ <div class="letterRow"><div class="row">${btn('replay','Play again','yellow','play')}${btn('speed','1×','soft','','id="speed" title="Change playback speed" aria-label="Playback speed 1 times"')}</div>
+ ${g.mode==='tape'?'<div id="letterHint" aria-live="polite">'+btn('letters','Show first letters','plain')+'</div>':''}</div>
  ${g.solo?solo:'<p class="hint">Call out your guesses. The speaker keeps score.</p><div class="row">'+btn('pass','Pass','','next')+btn('correct','Got it! +1','mint','check')+'</div>'}`);
  meter();replay();if(g.solo&&window.innerWidth>800)$('answer').focus({preventScroll:true});
 }
@@ -577,6 +621,7 @@ function dispatch(a){
   case 'preview':play(clue());break;
   case 'guess':startGuess();break;
   case 'replay':replay();break;
+  case 'letters':discloseHint();break;
   case 'speed':slow=!slow;$('speed').textContent=slow?'0.72×':'1×';$('speed').setAttribute('aria-label','Playback speed '+$('speed').textContent);replay();break;
   case 'pass':score('pass');break;
   case 'correct':score('win');break;
