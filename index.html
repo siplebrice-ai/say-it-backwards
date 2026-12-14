@@ -170,6 +170,15 @@ main,.stage,.guessform{grid-template-columns:minmax(0,1fr)}
 @media(max-width:680px) and (max-height:720px){.intro{gap:10px}.illustration{width:31svh}h1{width:min(94%,49svh)}.actions{gap:11px}.actions button{min-height:47px;padding:10px}.actions button+button{min-height:43px}.actions .foot{font-size:12px}.home{padding:10px 12px 19px}}
 @media(min-width:681px) and (max-height:650px) and (orientation:landscape){.edition{position:static;transform:none;grid-column:1/-1;margin:20px auto 0}.intro{max-width:min(155vh,1190px)}}
 @media(max-width:850px) and (orientation:portrait){.intro{padding-top:2px}}
+
+.edition{display:flex;align-items:center;justify-content:center;gap:14px}
+.edition .pill{font-size:12px;padding:6px 13px}
+.full-game{display:inline-flex;justify-content:center;align-items:center;min-height:36px;gap:6px;color:var(--ink);font-weight:900;font-size:15px;text-decoration-thickness:1.5px;text-underline-offset:4px;line-height:1.3}
+.full-game:hover{color:#513697}
+.full-game svg{width:15px;height:15px;flex:none}
+.panel .full-game{margin-top:1px}
+@media(max-width:525px){.edition{gap:10px}.edition .pill{font-size:10px;padding:5px 9px}.edition .full-game{font-size:13px}.edition .full-game svg{width:12px;height:12px}}
+@media(max-width:360px){.edition{gap:7px}.edition .pill{font-size:9px;padding:4px 5px}.edition .full-game{font-size:12px}}
 </style></head>
 <body>
 <header><div id="left"></div><div class="tools" id="right"></div></header>
@@ -322,7 +331,7 @@ function home(){
  <p class="tagline">Say a phrase backwards. Flip the tape.<br>Can your team guess what you said?</p>
  <div class="actions">${btn('setup','Play game','mint','play')}${btn('solo','Solo challenge','','headphones')}<p class="foot">No mic needed for solo play</p></div></div>
  <div class="illustration">${$('art').innerHTML}</div>
- ${demo?'<span class="pill edition">12-phrase demo</span>':''}</div>`);
+ ${demo?'<div class="edition"><span class="pill">12-phrase demo</span><a class="full-game" href="https://payhip.com/b/AX8EC" target="_blank" rel="noopener noreferrer">Full game · 144 phrases<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13L13 3M4 3H13V12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>':''}</div>`);
 }
 function modal(title,copy,buttons=btn('dismiss','Got it','mint','check')){
  dlg.innerHTML='<h2 id="modalTitle">'+title+'</h2>'+copy+buttons;
@@ -587,7 +596,7 @@ function score(result){
 function finish(){
  let g=game,teams=g.teams.slice().sort((a,b)=>b.score-a.score),top=teams[0].score;
  let headline=g.count===1?(top===g.turns?'Perfect score!':top?'Nice run!':'Try another round?'):teams[1].score===top?'It’s a tie!':esc(teams[0].name)+' wins!';
- screen('end',`<section class="panel">${mark('star','yellow')}<h2>${headline}</h2><div class="review">${teams.map(t=>'<div class="entry '+(t.score===top?'won':'')+'"><b>'+esc(t.name)+'</b><span class="num">'+t.score+' / '+g.turns+'</span></div>').join('')}</div>${btn('again','Play again','start mint','retry')}${btn('setup',g.solo?'Play with friends':'Change settings','','people')}</section>`);
+ screen('end',`<section class="panel">${mark('star','yellow')}<h2>${headline}</h2><div class="review">${teams.map(t=>'<div class="entry '+(t.score===top?'won':'')+'"><b>'+esc(t.name)+'</b><span class="num">'+t.score+' / '+g.turns+'</span></div>').join('')}</div>${btn('again','Play again','start mint','retry')}${btn('setup',g.solo?'Play with friends':'Change settings','','people')}<a class="full-game" href="https://payhip.com/b/AX8EC" target="_blank" rel="noopener noreferrer">Full game with 144 phrases &amp; custom rounds<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13L13 3M4 3H13V12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a></section>`);
 }
 function cancelMic(){if(rec||view==='secret'&&$('main').querySelector('[data-act="cancel"]')){release();showSecret()}}
 function cleanupOverlay(){
