@@ -435,7 +435,7 @@ function results(g,teams,top,headline){
 }
 
 // No third-party scripts run here. This is Umami's public website ID, never a secret or API key.
-const siteId='';
+const siteId='7d3565e2-1a66-42c7-ad4c-2f761b4246ea';
 const events={visit:'',opened:'challenge_open',solo:'solo_start',party:'group_start',complete:'game_complete',again:'play_again',return:'return_play',share:'share_handoff',copy:'link_copied',shop:'full_game_click'};
 function attribution(){
  const params=new URLSearchParams(window.location.search);
@@ -443,6 +443,7 @@ function attribution(){
  if(['ig','instagram'].includes(s))return 'ig';
  if(['yt','youtube'].includes(s))return 'yt';
  if(['tt','tiktok'].includes(s))return 'tt';
+ if(s==='qr')return 'qr';
  if(pending)return 'friend';
  try {
   const host=new URL(document.referrer).hostname;
@@ -454,20 +455,23 @@ function attribution(){
 }
 const via=attribution();
 const privacyFlag=navigator.globalPrivacyControl===true||navigator.doNotTrack==='1';
-let stopped=privacyFlag,hasPlayed=false,starts=0;
+let stopped=privacyFlag,hasPlayed=false,starts=0,delivery='';
 const prefKey='sib_metrics_off_v1',playedKey='sib_played_v1';
 if(siteId)try{
  stopped=stopped||window.localStorage.getItem(prefKey)==='1';
  hasPlayed=!stopped&&window.localStorage.getItem(playedKey)==='1';
 }catch{}
 function track(k){
- if(!siteId||stopped||!Object.hasOwn(events,k))return;
+ if(!siteId||stopped||!Object.prototype.hasOwnProperty.call(events,k))return;
  try{
   if(window.location.origin!=='https://siplebrice-ai.github.io'||!window.location.pathname.startsWith('/say-it-backwards/'))return;
-  const channel={ig:'instagram',yt:'youtube',tt:'tiktok',friend:'friend',other:'other'}[via];
+  const channel={ig:'instagram',yt:'youtube',tt:'tiktok',qr:'qr',friend:'friend',other:'other'}[via];
   const payload={website:siteId,hostname:'siplebrice-ai.github.io',url:'/say-it-backwards/'+(via==='other'?'':'?utm_source='+channel),tag:channel,title:'Say It Backwards',referrer:''};
   if(events[k])payload.name=events[k];
-  fetch('https://gateway.umami.is/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'event',payload}),credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',keepalive:true}).catch(()=>{});
+  fetch('https://gateway.umami.is/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'event',payload}),credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',keepalive:true}).then(response=>{
+   if(!response.ok)throw Error('No receipt');
+   delivery='Last event accepted by Umami.';
+  }).catch(()=>{delivery='No receipt from Umami. You can still play.'});
  }catch{}
 }
 function onStart(g){
@@ -482,11 +486,11 @@ function completed(){
 function privacy(){
  const copy='<p>Audio and guesses stay in this tab. A solo challenge link contains the three tape numbers and your score. A group link starts a fresh solo mix.</p>';
  if(!siteId)return modal('Privacy',copy+'<p class="hint">Game analytics are off. Opening the full game takes you to Payhip.</p>');
- modal('Privacy',copy+'<p class="hint" style="margin-top:12px">We count visits, starts, finishes, replays, challenges, link copies and store clicks by traffic source. Our private Umami dashboard receives the category and action, never the challenge code, guesses or any recording. Like any web request, the connection includes your IP address and browser information. A local yes/no flag after a completed game helps count returning browsers. The game assigns no player ID.</p><p style="margin-top:12px">Game analytics are '+(stopped?'off':'on')+'.</p>',(privacyFlag?'<p class="hint">Your browser requested privacy.</p>':btn('metrics',stopped?'Turn on analytics':'Turn off analytics','','lock'))+btn('dismiss','Done','mint','check'));
+ modal('Privacy',copy+'<p class="hint" style="margin-top:12px">We count visits, games started and finished, return plays, challenges, shares and store clicks by traffic source. Our private Umami dashboard receives the category and action, never the challenge code, guesses or any recording. Like any web request, the connection includes your IP address and browser information. A local yes/no flag after a completed game helps count returning browsers. The game assigns no player ID.</p><p style="margin-top:12px">Game analytics are '+(stopped?'off':'on')+'.</p>'+(stopped||!delivery?'':'<p class="hint">'+delivery+'</p>'),(privacyFlag?'<p class="hint">Your browser requested privacy.</p>':btn('metrics',stopped?'Turn on analytics':'Turn off analytics','','lock'))+btn('dismiss','Done','mint','check'));
 }
 function toggleCounts(){
  if(privacyFlag)return;
- stopped=!stopped;
+ stopped=!stopped;delivery='';
  if(stopped)hasPlayed=false;
  try{
   if(stopped){window.localStorage.setItem(prefKey,'1');window.localStorage.removeItem(playedKey)}
@@ -496,7 +500,7 @@ function toggleCounts(){
 }
 function logVisit(){
  track('visit');
- if(pending&&pending.target!==null||pending&&via==='friend')track('opened');
+ if(pending&&(pending.target!==null||via==='friend'))track('opened');
 }
 
 function nav(){
