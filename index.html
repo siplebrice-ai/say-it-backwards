@@ -213,6 +213,16 @@ dialog .plain+button{margin-top:10px}
 .howSolo{display:block;background:var(--soft);padding:12px 14px;border-radius:14px;text-align:left}
 dialog ol{font-size:16px}
 
+.tapAnswers{display:grid;gap:11px;min-width:0}
+.tapAnswers button{padding:10px 14px;min-height:52px;background:#fffdf5;justify-content:flex-start;font-size:clamp(16px,4vw,21px);text-align:left;line-height:1.15;letter-spacing:-.018em}
+.tapAnswers button b{box-sizing:border-box;display:grid;place-items:center;flex:none;height:30px;width:30px;border:2px solid var(--ink);border-radius:10px;font-size:16px;background:#72eecd}
+.tapAnswers button:nth-child(2) b{background:#ffdb54}.tapAnswers button:nth-child(3) b{background:#ffa6c5}
+.tapAnswers button:focus-visible{outline:4px solid #5f30b7;outline-offset:4px}
+@media(hover:hover){.tapAnswers button:hover{background:#fff0ae}}
+.panel:has(.tapAnswers){gap:14px}
+.actions button.plain.typingMode{background:none;margin:0;min-height:30px;border:0;box-shadow:none;text-decoration:underline;padding:1px 0;font-size:16px}
+@media(max-width:680px){.stage:has(.tapAnswers){gap:8px}.stage:has(.tapAnswers) .scores{display:none}.panel:has(.tapAnswers){padding:17px 14px 20px;gap:12px}.panel:has(.tapAnswers) h2{font-size:clamp(22px,7.4vw,30px)}.panel:has(.tapAnswers) .tape{padding:5px 8px}.panel:has(.tapAnswers) .row button{min-height:43px;padding:8px}.tapAnswers button{min-height:49px;padding:7px 11px}.actions:has(.typingMode){gap:10px}}
+@media(max-height:690px) and (max-width:680px){.home:has(.typingMode) .illustration{width:21svh}.panel:has(.tapAnswers) .tape{display:none}}
 </style></head>
 <body>
 <header><div id="left"></div><div class="tools" id="right"></div></header>
@@ -366,6 +376,21 @@ function readInvite(query){
  return {mix:code.slice(1,4),target:code.length===5?Number(code[4]):null};
 }
 const pending=readInvite(window.location.search);
+const entry=new URLSearchParams(window.location.search);
+const campaigns=new Map([['q5','qr_05'],['q6','qr_06'],['y5','youtube_05'],['y6','youtube_06'],['igplay','instagram_bio'],['ytplay','youtube_profile'],['go','short_link']]);
+const sourceKey=entry.get('src');
+const quickEntry=entry.get('tap')==='1'||campaigns.has(sourceKey);
+const distractors={
+ 'Taco':['Cocoa','Nacho'],'Zebra':['Diva','Zero'],'Guitar':['Cigar','Go kart'],'Robot':['Rowboat','Robo'],
+ 'Bubble gum':['Double drum','Bubble bath'],'Disco duck':['Disco dog','Dizzy duck'],'Lucky socks':['Lock the box','Lucky fox'],'Space cowboy':['Space cadet','Skateboard boy'],
+ 'Pancakes at midnight':['Cupcakes at midnight','Pancakes at sunrise'],'Cows on the moon':['Crowds on the moon','Cows in the pool'],
+ 'I lost my keys':['I locked my jeep','I washed my jeans'],'Aliens ate my lunch':['Aliens made me lunch','Aliens ate my brunch']
+};
+function tapAnswers(){
+ const answer=round.card.text;
+ round.options=shuffle([answer,...distractors[answer]]);
+ return '<div class="tapAnswers" role="group" aria-label="Pick one answer">'+round.options.map((phrase,i)=>btn('pick-'+i,'<b>'+('ABC'[i])+'</b>'+esc(phrase))).join('')+'</div>';
+}
 let invite=pending,previousMix='',shareBusy=false;
 function newMix(previous){
  return tapes.map((row,i)=>{
@@ -377,6 +402,14 @@ function targetText(value){
  return value===3?'Can you match a perfect 3/3?':value===0?'Your friend got 0/3. Can you get one?':'Your friend scored '+value+'/3. Can you beat it?';
 }
 function homePromo(){
+ if(quickEntry){
+  const title=invite&&invite.target!==null?targetText(invite.target):'Can you get all three?';
+  return '<p class="tagline"><b>'+title+'</b><br>Listen backwards. Tap your answer.</p>'+
+   '<div class="actions">'+btn('tap','Play 3 tapes','mint','headphones')+
+   btn('setup','Play with a group','','people')+
+   (invite&&invite.target!==null?'':btn('solo','Type answers instead','plain typingMode'))+
+   '<p class="foot">Free · Sound on · No mic needed</p></div>';
+ }
  const head=invite?(invite.target===null?'The three-tape challenge':targetText(invite.target)):'Can you hear it backwards?';
  const sub=invite&&invite.target!==null?'Same three tapes. Your turn.':'Guess three phrases. Challenge a friend.';
  return '<p class="tagline"><b>'+head+'</b><br>'+sub+'</p>'+
@@ -385,7 +418,7 @@ function homePromo(){
 }
 function payload(g){
  if(!g)return null;
- const url=baseURL+'?c=1'+g.mix+(g.solo?g.teams[0].score:'');
+ const url=baseURL+'?c=1'+g.mix+(g.solo?g.teams[0].score:'')+(g.tap?'&tap=1':'');
  const n=g.teams[0].score;
  const text=!g.solo?'Three tapes, all backwards. How many can you get?':n===3?'I got all 3 backwards phrases. Can you match me?':n===0?'I missed all three. Please tell me you can get one.':'I got '+n+'/3 on Say It Backwards. Can you beat me on the same tapes?';
  return {title:'Say It Backwards',text,url};
@@ -436,10 +469,11 @@ function results(g,teams,top,headline){
 
 // No third-party scripts run here. This is Umami's public website ID, never a secret or API key.
 const siteId='7d3565e2-1a66-42c7-ad4c-2f761b4246ea';
-const events={visit:'',opened:'challenge_open',solo:'solo_start',party:'group_start',complete:'game_complete',again:'play_again',return:'return_play',share:'share_handoff',copy:'link_copied',shop:'full_game_click'};
+const events={first:'tape_one_done',second:'tape_two_done',visit:'',opened:'challenge_open',solo:'solo_start',party:'group_start',complete:'game_complete',again:'play_again',return:'return_play',share:'share_handoff',copy:'link_copied',shop:'full_game_click'};
 function attribution(){
  const params=new URLSearchParams(window.location.search);
  const s=(params.get('src')||params.get('utm_source')||'').toLowerCase();
+ if(campaigns.has(sourceKey))return sourceKey;
  if(['ig','instagram'].includes(s))return 'ig';
  if(['yt','youtube'].includes(s))return 'yt';
  if(['tt','tiktok'].includes(s))return 'tt';
@@ -465,7 +499,7 @@ function track(k){
  if(!siteId||stopped||!Object.prototype.hasOwnProperty.call(events,k))return;
  try{
   if(window.location.origin!=='https://siplebrice-ai.github.io'||!window.location.pathname.startsWith('/say-it-backwards/'))return;
-  const channel={ig:'instagram',yt:'youtube',tt:'tiktok',qr:'qr',friend:'friend',other:'other'}[via];
+  const channel=campaigns.get(via)||{ig:'instagram',yt:'youtube',tt:'tiktok',qr:'qr',friend:'friend',other:'other'}[via];
   const payload={website:siteId,hostname:'siplebrice-ai.github.io',url:'/say-it-backwards/'+(via==='other'?'':'?utm_source='+channel),tag:channel,title:'Say It Backwards',referrer:''};
   if(events[k])payload.name=events[k];
   fetch('https://gateway.umami.is/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'event',payload}),credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',keepalive:true}).then(response=>{
@@ -486,7 +520,7 @@ function completed(){
 function privacy(){
  const copy='<p>Audio and guesses stay in this tab. A solo challenge link contains the three tape numbers and your score. A group link starts a fresh solo mix.</p>';
  if(!siteId)return modal('Privacy',copy+'<p class="hint">Game analytics are off. Opening the full game takes you to Payhip.</p>');
- modal('Privacy',copy+'<p class="hint" style="margin-top:12px">We count visits, games started and finished, return plays, challenges, shares and store clicks by traffic source. Our private Umami dashboard receives the category and action, never the challenge code, guesses or any recording. Like any web request, the connection includes your IP address and browser information. A local yes/no flag after a completed game helps count returning browsers. The game assigns no player ID.</p><p style="margin-top:12px">Game analytics are '+(stopped?'off':'on')+'.</p>'+(stopped||!delivery?'':'<p class="hint">'+delivery+'</p>'),(privacyFlag?'<p class="hint">Your browser requested privacy.</p>':btn('metrics',stopped?'Turn on analytics':'Turn off analytics','','lock'))+btn('dismiss','Done','mint','check'));
+ modal('Privacy',copy+'<p class="hint" style="margin-top:12px">We count visits, games started, tap rounds completed and games finished, return plays, challenges, shares and store clicks by traffic source. Our private Umami dashboard receives the category and action, never the challenge code, guesses or any recording. Like any web request, the connection includes your IP address and browser information. A local yes/no flag after a completed game helps count returning browsers. The game assigns no player ID.</p><p style="margin-top:12px">Game analytics are '+(stopped?'off':'on')+'.</p>'+(stopped||!delivery?'':'<p class="hint">'+delivery+'</p>'),(privacyFlag?'<p class="hint">Your browser requested privacy.</p>':btn('metrics',stopped?'Turn on analytics':'Turn off analytics','','lock'))+btn('dismiss','Done','mint','check'));
 }
 function toggleCounts(){
  if(privacyFlag)return;
@@ -524,7 +558,7 @@ function modal(title,copy,buttons=btn('dismiss','Got it','mint','check')){
  if(!dlg.open)dlg.showModal();
 }
 function help(){
- modal('How to play',`<p class="howSolo"><b>Playing solo?</b> Type the three reversed phrases as they sound forwards. Spacing and punctuation don’t count. Share your score at the end to send a friend the same tapes.</p><ol><li><b>Pick a speaker.</b> Only they should see the secret phrase. Everyone else looks away.</li>
+ modal('How to play',`<p class="howSolo"><b>Playing solo?</b> For tap play, pick one of three choices. You get one try per tape. In typing mode, enter the reversed phrases as they sound forwards. Spacing and punctuation don’t count. Share your score at the end to send a friend the same tapes.</p><ol><li><b>Pick a speaker.</b> Only they should see the secret phrase. Everyone else looks away.</li>
  <li><b>Say it backwards.</b> Study the flipped spelling or listen to the reversed clue in private. Record your best imitation.</li>
  <li><b>Flip the tape.</b> Tap Hide &amp; play. Your team hears the recording in reverse. Shout out the original phrase before time runs out.</li>
  <li><b>Keep score.</b> Tap Got it for one point or Pass for zero. Switch speakers each turn. Highest score wins.</li></ol>
@@ -576,7 +610,7 @@ function deal(s){
  }
  return out;
 }
-function begin(solo=false){
+function begin(solo=false,tap=false){
  if(!solo&&view==='setup'&&!validate())return;
  cleanup();
  const s=solo?{mode:'tape',count:1,turns:3,names:['Solo'],time:0,deck:'all'}:{...settings};
@@ -589,7 +623,7 @@ function begin(solo=false){
   try{const url=new URL(window.location.href);url.searchParams.delete('c');window.history.replaceState(null,'',url.href)}catch{}
  }
  const decklist=solo?Array.from(mix,(digit,i)=>tapes[i][Number(digit)]):deal(s);
- game={...s,solo,teams,decklist,i:0,mix,target:challenge?.target??null,hits:[]};
+ game={...s,solo,tap:solo&&tap,teams,decklist,i:0,mix,target:challenge?.target??null,hits:[]};
  onStart(game);
  nextTurn();
 }
@@ -756,12 +790,12 @@ function startGuess(){
  stopSound();
  const g=game;
  const time=g.time?`<div class="timer"><div class="track"><i id="bar"></i></div><span class="num" id="time">${g.time}s</span></div>`:'';
- const solo=`<form id="guessform" class="guessform"><label for="answer" class="field">Your guess</label><input id="answer" autocomplete="off" spellcheck="false" placeholder="Type the phrase" maxlength="85" required><p role="status" class="hint" id="feedback">Guess as often as you like.</p><div class="row">${btn('pass','Give up')}<button class="mint" type="submit">${I('check')}Check</button></div></form>`;
- stage('guess',`<h2>What’s the phrase?</h2>${tape()}${time}
+ const solo=g.tap?tapAnswers():`<form id="guessform" class="guessform"><label for="answer" class="field">Your guess</label><input id="answer" autocomplete="off" spellcheck="false" placeholder="Type the phrase" maxlength="85" required><p role="status" class="hint" id="feedback">Guess as often as you like.</p><div class="row">${btn('pass','Give up')}<button class="mint" type="submit">${I('check')}Check</button></div></form>`;
+ stage('guess',`<h2>${g.tap?'What did you hear?':'What’s the phrase?'}</h2>${tape()}${time}
  <div class="letterRow"><div class="row">${btn('replay','Play again','yellow','play')}${btn('speed','1×','soft','','id="speed" title="Change playback speed" aria-label="Playback speed 1 times"')}</div>
- ${g.mode==='tape'?'<div id="letterHint" aria-live="polite">'+btn('letters','Show first letters','plain')+'</div>':''}</div>
+ ${g.mode==='tape'&&!g.tap?'<div id="letterHint" aria-live="polite">'+btn('letters','Show first letters','plain')+'</div>':''}</div>
  ${g.solo?solo:'<p class="hint">Call out your guesses. The speaker keeps score.</p><div class="row">'+btn('pass','Pass','','next')+btn('correct','Got it! +1','mint','check')+'</div>'}`);
- meter();replay();if(g.solo&&window.innerWidth>800)$('answer').focus({preventScroll:true});
+ meter();replay();if(g.solo&&!g.tap&&window.innerWidth>800)$('answer').focus({preventScroll:true});
 }
 function replay(){
  if(play(clue(),slow ? .72 : 1)&&game.time&&!timer){
@@ -783,6 +817,7 @@ function score(result){
  cleanup();round.scored=true;
  const won=result==='win';if(won)current().score++;
  game.hits.push(won);if(game.i===game.decklist.length-1)completed();
+ else if(game.tap)track(game.i===0?'first':'second');
  chime(won);
  stage('reveal',`<div><h2>${won?'Nailed it! +1':result==='timeout'?'Time’s up!':'Good try!'}</h2></div>
  <div class="ticket"><p class="kicker">The phrase was</p><div class="secret">${esc(round.card.text)}</div></div>
@@ -800,6 +835,10 @@ function cleanupOverlay(){
 }
 function dispatch(a){
  if(!a)return;
+ if(/^pick-[012]$/.test(a)){
+  if(view==='guess'&&game?.tap&&round?.options)score(round.options[Number(a.slice(-1))]===round.card.text?'win':'pass');
+  return;
+ }
  if(a.startsWith('opt-')){
   const [,key,v]=a.split('-');settings[key]=key==='mode'?v:Number(v);
   if(settings.mode==='tape'&&settings.deck==='custom')settings.deck='all';
@@ -819,6 +858,7 @@ function dispatch(a){
   case 'back':if(view==='setup'||view==='end'){home();return}
    cleanupOverlay();modal('Quit this game?','<p>Scores and the current tape will be cleared.</p>', '<div class="row">'+btn('dismiss','Keep playing')+btn('exit','Quit','pink')+'</div>');break;
   case 'setup':setup();break;
+  case 'tap':begin(true,true);break;
   case 'solo':begin(true);break;
   case 'start':begin();break;
   case 'secret':showSecret();break;
@@ -837,7 +877,7 @@ function dispatch(a){
   case 'listen-original':play(source());break;
   case 'listen-clue':play(clue());break;
   case 'next':game.i++;nextTurn();break;
-  case 'again':begin(game.solo);break;
+  case 'again':begin(game.solo,game.tap);break;
  }
 }
 const normalize=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -847,7 +887,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('auxclick',e=>{if(e.button===1&&e.target.closest('a.full-game'))track('shop')});
 document.addEventListener('submit',e=>{
- e.preventDefault();if(e.target.id!=='guessform'||view!=='guess'||!game.solo)return;
+ e.preventDefault();if(e.target.id!=='guessform'||view!=='guess'||!game.solo||game.tap)return;
  if(normalize($('answer').value)===normalize(round.card.text)){score('win');return}
  $('feedback').textContent='Not quite. Try another guess or slow the tape down.';$('answer').select();
 });
